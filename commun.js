@@ -22,7 +22,7 @@ async function chargerTarifs() {
   TAR = await r.json();
   T0 = TAR.reseaux;
   for (const n in T0) T0[n][3] = T0[n][3].replace('{mois}', TAR.mois);
-  const v = [TAR.verifie, TAR.tesla.verifie].sort()[0], vieux = (Date.now() - new Date(v)) / 864e5 > 45;
+  const v = [TAR.verifie, TAR.tesla.verifie, TAR.electra.verifie].sort()[0], vieux = (Date.now() - new Date(v)) / 864e5 > 45;
   $('maj').textContent = `Prix vérifiés le ${jour(v)}.` + (vieux ? ' Ils sont peut-être dépassés.' : '');
 }
 
@@ -32,24 +32,28 @@ const ABO = { ess: ['Essential', 1.99], smart: ['Smart', 4.99] };
 const REMISE = { app: 0, ess: .1, smart: .2 };
 const ECART = [-.1, 0, .11]; // Electra : heure creuse, standard, pointe
 const heureBxl = () => { const [h, m] = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Brussels', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date()).split(':'); return +h + m / 60; };
-const depart = () => S.heure === 'now' ? heureBxl() : +S.heure;
+const JOURS = ['lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi', 'dimanche'];
+const jourBxl = () => ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].indexOf(new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Brussels', weekday: 'short' }).format(new Date()));
+// Moments comptés en heures depuis lundi 0 h (0 à 167). Une heure déjà passée aujourd'hui veut dire demain.
+const depart = () => { const n = heureBxl(), h = S.heure === 'now' ? n : +S.heure; return jourBxl() * 24 + h + (h < Math.floor(n) ? 24 : 0); };
+// Horaires d'une borne ce jour-là. Tesla : les mêmes chaque jour. Electra : selon le jour.
+const tranches = (s, q) => s.sem ? s.sem.find(g => g[0].includes(Math.floor(q / 24) + 1))[1] : s.tp;
 
-// Prix d'une borne à une heure donnée : d sans carte, a avec l'appli, min le plus bas des deux.
-function prix(net, tranches, h) {
-  if (tranches && S.fix[net]?.[0] == null) {
-    const t = tranches.find(t => h >= t[0] && h < t[1]);
-    if (t) return { d: t[2], a: t[2], min: t[2], qui: T0[net][2], station: true };
-  }
+// Prix d'une borne à un moment donné : d sans carte, a avec l'appli, min le plus bas des deux.
+function prix(s, q) {
+  const net = s.net, t = tranches(s, q)?.find(t => q % 24 >= t[0] && q % 24 < t[1]);
+  if (net === 'Tesla' && t && S.fix[net]?.[0] == null) return { d: t[2], a: t[2], min: t[2], qui: T0[net][2], station: true };
   const d = direct(net);
   if (d == null) return null;
-  let a = appli(net), qui = T0[net][2], abo = false;
+  let a = appli(net), qui = T0[net][2], abo = false, station = false;
   if (net === 'Electra') {
-    a = Math.max(0, a + ECART[+S.hour] - REMISE[S.plan]);
+    if (t && S.fix[net]?.[1] == null) { a = t[2]; station = true; }
+    a = Math.max(0, a - REMISE[S.plan]);
     qui = 'Electra' + ({ app: '', ess: '+ Essential', smart: '+ Smart' })[S.plan];
     abo = S.plan !== 'app';
   }
   if (S.plan === 'smart' && /Ionity|Fastned/.test(net) && d * .9 < a) { a = d * .9; qui = 'Electra+ Smart'; abo = true; }
-  return { d, a, qui, abo: abo && a < d, min: Math.min(d, a) };
+  return { d, a, qui, station, abo: abo && a < d, min: Math.min(d, a) };
 }
 const noteAbo = () => ABO[S.plan] ? `Abonnement ${ABO[S.plan][0]} de ${eu(ABO[S.plan][1])}/mois non compris.` : '';
 // Durée de charge estimée, par temps doux, avec la puissance moyenne qu'accepte une i4.

@@ -63,7 +63,7 @@ const batterie = () => {
   return { bat, c, a, garde, seuil: a > garde ? garde : bat * .02, max: bat * num(S.to, 20, 100, 80) / 100 };
 };
 const assezPuissante = s => (s.kw || s.kwEst) >= +S.kw;
-const heureA = h => Math.floor((depart() + h) % 24);
+const heureA = h => Math.floor((depart() + h) % 168);
 
 async function calculTrajet(moi) {
   const t = await itineraire(S.a, S.b);
@@ -78,7 +78,7 @@ async function calculTrajet(moi) {
     if (!assezPuissante(s)) continue;
     const p = projeter(s, t);
     if (p.d > dmax * .8 + 1) continue;
-    const ar = B.a - (p.km + p.d * 1.3) * B.c, pr = prix(s.net, s.tp, heureA(p.h));
+    const ar = B.a - (p.km + p.d * 1.3) * B.c, pr = prix(s, heureA(p.h));
     pres.push({ s, p, ar, pr, v: pr ? pr.min * (t.besoin ? Math.max(1, (t.km + p.d * 2.6) * B.c + B.garde - B.a) : 1) + p.d * .02 : 99 });
   }
   const cher = (x, y) => x.v - y.v, ok = pres.filter(x => x.ar >= B.seuil), loin = pres.filter(x => x.ar < B.seuil);
@@ -94,7 +94,7 @@ async function calculTrajet(moi) {
     if (!v) continue;
     const dm = Math.max(0, (v.h1 + v.h2 - t.h) * 60);
     if (dm > dmax + .5) continue;
-    C.push({ s: x.s, ...v, dm, dk: Math.max(0, v.k1 + v.k2 - t.km), ar: B.a - v.k1 * B.c, h: heureA(v.h1), pr: prix(x.s.net, x.s.tp, heureA(v.h1)) });
+    C.push({ s: x.s, ...v, dm, dk: Math.max(0, v.k1 + v.k2 - t.km), ar: B.a - v.k1 * B.c, h: heureA(v.h1), pr: prix(x.s, heureA(v.h1)) });
   }
   t.deux = null;
   const seuls = C.filter(x => {
@@ -125,13 +125,13 @@ function deuxArrets(C, B) {
       if (!best || cout < best.cout) best = { cout, x: { ...x, E: E1, cible: (x.ar + E1) / B.bat * 100 }, y: { ...y, ar: ar2, E: E2, cible: (ar2 + E2) / B.bat * 100, h: heureA(y.h1 + x.dm / 60 + minutes(x.s.kw || x.s.kwEst, E1) / 60) } };
     }
   }
-  if (best) best.y.pr = prix(best.y.s.net, best.y.s.tp, best.y.h);
+  if (best) best.y.pr = prix(best.y.s, best.y.h);
   return best;
 }
 function calculAutour(c, rayon) {
   const h = heureA(0), E = +S.bat * .7;
   trajet = null;
-  liste = bornes.filter(assezPuissante).map(s => ({ s, d: vol(s, c), h, E, pr: prix(s.net, s.tp, h) })).filter(x => x.d <= rayon)
+  liste = bornes.filter(assezPuissante).map(s => ({ s, d: vol(s, c), h, E, pr: prix(s, h) })).filter(x => x.d <= rayon)
     .sort((x, y) => (x.pr?.min ?? 99) - (y.pr?.min ?? 99) || x.d - y.d);
 }
 async function calcul(recadrer) {
@@ -186,11 +186,13 @@ function resume() {
 }
 function detail(x) {
   const p = x.pr, T = trajet && !sansItin, s = x.s;
-  const h = []; if (s.tp) for (const a of s.tp) { const l = h.at(-1); if (l && l[2] === a[2]) l[1] = a[1]; else h.push([...a]); }
+  const h = []; for (const a of tranches(s, x.h) || []) { const l = h.at(-1); if (l && l[2] === a[2]) l[1] = a[1]; else h.push([...a]); }
   let o = '<div class="more">';
   if (T) o += `<p>Arrivée avec environ ${pct(x.ar)} %, charge jusqu'à ${Math.ceil(x.cible)} % : ${Math.round(x.E)} kWh, environ ${dureeCharge(x)} min.</p>`;
   else o += `<p>Exemple pour ${Math.round(x.E)} kWh (de 10 à 80 %), environ ${dureeCharge(x)} min.</p>`;
-  if (p?.station) o += `<p>Prix de cette station, autres marques, sans abonnement :</p><table class="tou">${h.map(a => `<tr${x.h >= a[0] && x.h < a[1] ? ' class="on"' : ''}><td>${a[0]} h à ${a[1]} h</td><td><b>${eu(a[2])}</b>/kWh</td><td>${eu(a[2] * x.E)}</td></tr>`).join('')}</table><p>Des frais d'encombrement de 0,50 €/min peuvent s'ajouter.</p>`;
+  const tab = moins => `<table class="tou">${h.map(a => { const v = Math.max(0, a[2] - moins); return `<tr${x.h % 24 >= a[0] && x.h % 24 < a[1] ? ' class="on"' : ''}><td>${a[0]} h à ${a[1]} h</td><td><b>${eu(v)}</b>/kWh</td><td>${eu(v * x.E)}</td></tr>`; }).join('')}</table>`;
+  if (p?.station && s.sem) o += `<p>Prix de cette station le ${JOURS[Math.floor(x.h / 24)]}, avec ${esc(p.qui)} :</p>${tab(REMISE[S.plan])}<p>Par carte bancaire à la borne : environ <b>${eu(p.d)}</b>/kWh, soit ${eu(p.d * x.E)}.</p><p class="note">Horaires relevés le ${jour(TAR.electra.verifie)}. Le prix du début de charge reste fixe jusqu'à la fin.</p>`;
+  else if (p?.station) o += `<p>Prix de cette station, autres marques, sans abonnement :</p>${tab(0)}<p>Des frais d'encombrement de 0,50 €/min peuvent s'ajouter.</p>`;
   else if (p) o += `<p>Prix habituel du réseau, à vérifier à la borne.</p><p>Sans carte : <b>${eu(p.d)}</b>/kWh, soit ${eu(p.d * x.E)}.</p>${p.a < p.d - .001 ? `<p>Avec ${esc(p.qui)} : <b>${eu(p.a)}</b>/kWh, soit ${eu(p.a * x.E)}.</p>` : ''}<p class="note">${esc(T0[s.net][3])}</p>`;
   else o += '<p>Aucun prix fiable pour ce réseau.</p>';
   if (!s.kw) o += '<p>Puissance inconnue : vérifie-la avant de partir.</p>';
@@ -202,7 +204,7 @@ function afficher() {
   const T = trajet && !sansItin, L = affichees(), cout = T && trajet.besoin;
   $('list').innerHTML = L.slice(0, limite).map(x => {
     const on = x.s.id === ouvert, p = x.pr;
-    return `<li><button class="row" type="button" data-i="${x.s.id}" aria-expanded="${on}"><b>${nom(x)}</b><span class="pr">${p ? eu(cout ? p.min * x.E : p.min) : 'Prix inconnu'}</span><small>${T ? `Km ${Math.round(x.k1)}, détour ${Math.round(x.dm)} min, arrivée à ${pct(x.ar)} %` : `à ${x.d.toFixed(1).replace('.', ',')} km`}, ${x.s.kw ? x.s.kw + ' kW' : 'puissance à vérifier'}, ${x.s.q} prise${x.s.q > 1 ? 's' : ''}</small><small>${p ? (cout ? eu(p.min) : '') + '/kWh' + (p.station ? `<br>à ${x.h} h` : '<br>prix réseau') : ''}</small></button>${on ? detail(x) : ''}</li>`;
+    return `<li><button class="row" type="button" data-i="${x.s.id}" aria-expanded="${on}"><b>${nom(x)}</b><span class="pr">${p ? eu(cout ? p.min * x.E : p.min) : 'Prix inconnu'}</span><small>${T ? `Km ${Math.round(x.k1)}, détour ${Math.round(x.dm)} min, arrivée à ${pct(x.ar)} %` : `à ${x.d.toFixed(1).replace('.', ',')} km`}, ${x.s.kw ? x.s.kw + ' kW' : 'puissance à vérifier'}, ${x.s.q} prise${x.s.q > 1 ? 's' : ''}</small><small>${p ? (cout ? eu(p.min) : '') + '/kWh' + (p.station ? `<br>à ${x.h % 24} h` : '<br>prix réseau') : ''}</small></button>${on ? detail(x) : ''}</li>`;
   }).join('') + (L.length > limite ? `<li><button class="btn" id="plus" type="button">Voir les ${L.length - limite} autres</button></li>` : '');
 }
 function choisir(id, defiler) {
@@ -307,7 +309,7 @@ function champ(boiteEl) {
 }
 
 /* ---------- Démarrage ---------- */
-const REGL = ['soc', 'heure', 'rad', 'bat', 'conso', 'res', 'det', 'kw', 'tri', 'plan', 'hour'];
+const REGL = ['soc', 'heure', 'rad', 'bat', 'conso', 'res', 'det', 'kw', 'tri', 'plan'];
 let remplir = [];
 function mode() {
   $('mT').setAttribute('aria-pressed', S.mode === 'T'); $('mA').setAttribute('aria-pressed', S.mode === 'A');
@@ -338,6 +340,7 @@ async function demarrer() {
     if (!r.ok) throw new Error('bornes ' + r.status);
     bornes = (await r.json()).map(([net, lat, lon, kw, q, ville], n) => ({ id: 'b' + n, net, lat, lon, kw, q, ville }));
     for (const [id, ville, lat, lon, q, kw, ouvertA, tp] of TAR.tesla.stations) if (ouvertA) bornes.push({ id: 't' + id, net: 'Tesla', ville, lat, lon, kw, q, tp });
+    for (const [id, ville, lat, lon, q, kw, sem] of TAR.electra.stations) bornes.push({ id: 'e' + id, net: 'Electra', ville, lat, lon, kw, q, sem });
     for (const s of bornes) s.kwEst = HPC.test(s.net) ? 150 : 50; // sert seulement si la puissance est inconnue
   } catch (e) { $('sum').innerHTML = '<p>Les données ne se chargent pas. Recharge la page.</p>'; console.error(e); return; }
   calcul(true);
