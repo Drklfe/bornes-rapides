@@ -164,7 +164,7 @@ const duree = h => { const m = Math.round(h * 60); return m < 60 ? m + '\u00a0mi
 const nom = x => `${esc(x.s.net)}, ${esc(x.s.ville)}`;
 const dureeCharge = x => minutes(x.s.kw || x.s.kwEst, x.E);
 const pct = kwh => Math.round(kwh / +S.bat * 100);
-const boite = (x, titre) => `<div class="pickbox">${titre}<b>${nom(x)}</b>Km ${Math.round(x.k1)}, détour de ${Math.round(x.dm)} min. Charge de ${pct(x.ar)} à ${Math.ceil(x.cible)} % : ${Math.round(x.E)} kWh, environ ${dureeCharge(x)} min${x.pr ? `, <strong>${eu(x.pr.min * x.E)}</strong>` : ''}.</div>`;
+const boite = (x, titre) => `<div class="pickbox">${titre}<b>${nom(x)}</b>Km ${Math.round(x.k1)}, détour de ${Math.round(x.dm)} min. Charge de ${pct(x.ar)} à ${Math.ceil(x.cible)} % : ${Math.round(x.E)} kWh, environ ${dureeCharge(x)} min${x.pr ? `, <strong>${eu(x.pr.min * x.E)}</strong>` : ''}.${x.s.doute ? ' <strong>Accès public à vérifier.</strong>' : ''}</div>`;
 function resume() {
   if (etat) return `<p>${etat}</p>`;
   if (S.mode === 'A' || sansItin) {
@@ -195,6 +195,7 @@ function detail(x) {
   else if (p?.station) o += `<p>Prix de cette station, autres marques, sans abonnement :</p>${tab(0)}<p>Des frais d'encombrement de 0,50 €/min peuvent s'ajouter.</p>`;
   else if (p) o += `<p>Prix habituel du réseau, à vérifier à la borne.</p><p>Sans carte : <b>${eu(p.d)}</b>/kWh, soit ${eu(p.d * x.E)}.</p>${p.a < p.d - .001 ? `<p>Avec ${esc(p.qui)} : <b>${eu(p.a)}</b>/kWh, soit ${eu(p.a * x.E)}.</p>` : ''}<p class="note">${esc(T0[s.net][3])}</p>`;
   else o += '<p>Aucun prix fiable pour ce réseau.</p>';
+  if (s.doute) o += '<p>Accès public non confirmé : vérifie avant de partir.</p>';
   if (!s.kw) o += '<p>Puissance inconnue : vérifie-la avant de partir.</p>';
   const but = `${s.lat},${s.lon}`, g = T ? `origin=${S.a.lat},${S.a.lon}&destination=${S.b.lat},${S.b.lon}&waypoints=${but}` : `destination=${but}`;
   return o + `<a href="https://www.google.com/maps/dir/?api=1&${g}" target="_blank" rel="noopener">${T ? 'Trajet avec cet arrêt' : 'Itinéraire'} dans Google Maps</a></div>`;
@@ -338,7 +339,7 @@ async function demarrer() {
   try {
     const [r] = await Promise.all([fetch('bornes.json', { cache: 'no-cache' }), chargerTarifs()]);
     if (!r.ok) throw new Error('bornes ' + r.status);
-    bornes = (await r.json()).map(([net, lat, lon, kw, q, ville], n) => ({ id: 'b' + n, net, lat, lon, kw, q, ville }));
+    bornes = (await r.json()).map(([net, lat, lon, kw, q, ville, doute], n) => ({ id: 'b' + n, net, lat, lon, kw, q, ville, doute }));
     for (const [id, ville, lat, lon, q, kw, ouvertA, tp] of TAR.tesla.stations) if (ouvertA) bornes.push({ id: 't' + id, net: 'Tesla', ville, lat, lon, kw, q, tp });
     for (const [id, ville, lat, lon, q, kw, sem] of TAR.electra.stations) bornes.push({ id: 'e' + id, net: 'Electra', ville, lat, lon, kw, q, sem });
     for (const s of bornes) s.kwEst = HPC.test(s.net) ? 150 : 50; // sert seulement si la puissance est inconnue

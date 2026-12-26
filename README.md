@@ -5,7 +5,7 @@ Trouve la borne de recharge rapide la moins chère sur un trajet en Belgique, se
 - `index.html`, `app.js` : trajet et carte
 - `tarifs.html`, `tarifs.js` : prix par réseau et abonnements
 - `commun.js` : calcul des prix, partagé par les deux pages
-- `bornes.json` : bornes `[réseau, latitude, longitude, kW, prises, commune]`, 0 kW si la puissance est inconnue (Tesla et Electra sont dans `tarifs.json`)
+- `bornes.json` : bornes `[réseau, latitude, longitude, kW, prises, commune, 1 si l'accès public n'est pas confirmé]`, 0 kW si la puissance est inconnue (Tesla et Electra sont dans `tarifs.json`)
 - `tarifs.json` : prix, actualisés chaque semaine avec `maj_tarifs.py`
 
 ## Sources
