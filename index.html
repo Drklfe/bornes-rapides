@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Bornes rapides pas chères</title>
+<meta name="description" content="Trouve la borne de recharge rapide la moins chère sur ton trajet en Belgique, selon la charge de ta batterie.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='6' fill='%230b4aa2'/><path d='M18 4 8 18h7l-1 10 10-14h-7z' fill='%23ffd21f'/></svg>">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&display=swap">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/maplibre-gl@5.24.1/dist/maplibre-gl.css" integrity="sha384-uTttxo/aOKbdE5RlD/SPzSDoDmNvGlUYPjONi2MN/b7c9HPSvW07OIuyP7uL6jxK" crossorigin="anonymous">
+<link rel="stylesheet" href="style.css">
+</head>
+<body class="app">
+<header><h1>Bornes rapides pas chères</h1><p><span id="maj"></span> <a href="tarifs.html">Tarifs et abonnements</a></p></header>
+<main class="side">
+<div class="seg"><button id="mT" type="button">Trajet</button><button id="mA" type="button">Autour d'un lieu</button></div>
+<form id="f" autocomplete="off">
+<div class="full place" data-k="a"><label for="ia">Départ</label><div class="in"><input id="ia" type="text" role="combobox" aria-expanded="false" aria-controls="sa" placeholder="Adresse ou ville"><button class="btn" type="button" data-gps="a">Ma position</button></div><ul class="sug" id="sa" role="listbox" hidden></ul></div>
+<div class="full place" data-k="b"><label for="ib">Destination</label><div class="in"><input id="ib" type="text" role="combobox" aria-expanded="false" aria-controls="sb" placeholder="Adresse ou ville"><button class="btn" type="button" id="inv">Inverser</button></div><ul class="sug" id="sb" role="listbox" hidden></ul></div>
+<div class="full place" data-k="c"><label for="ic">Autour de</label><div class="in"><input id="ic" type="text" role="combobox" aria-expanded="false" aria-controls="sc" placeholder="Adresse ou ville"><button class="btn" type="button" data-gps="c">Ma position</button></div><ul class="sug" id="sc" role="listbox" hidden></ul></div>
+<label data-m="T">Batterie au départ (%)<input id="soc" type="number" min="1" max="100" inputmode="numeric"></label>
+<label><span id="hl">Heure de départ</span><select id="heure"></select></label>
+<label data-m="A">Rayon<select id="rad"><option value="5">5 km</option><option value="10">10 km</option><option value="20">20 km</option><option value="40">40 km</option></select></label>
+<details><summary>Réglages</summary><div class="opts">
+<label>Voiture (batterie)<select id="bat"><option value="80.7">i4 eDrive40, xDrive40, M50</option><option value="66">i4 eDrive35</option></select></label>
+<label data-m="T">Consommation (kWh/100 km)<input id="conso" type="number" min="10" max="45" step="0.5" inputmode="decimal"></label>
+<label data-m="T">Batterie à garder (%)<input id="res" type="number" min="0" max="50" inputmode="numeric"></label>
+<label data-m="T">Détour maximum<select id="det"><option value="5">5 min</option><option value="10">10 min</option><option value="20">20 min</option></select></label>
+<label>Puissance minimale<select id="kw"><option value="0">Toutes</option><option value="100">100 kW</option><option value="150">150 kW</option><option value="300">300 kW</option></select></label>
+<label data-m="T">Classer par<select id="tri"><option value="prix">Prix</option><option value="temps">Temps perdu</option></select></label>
+<label>Formule Electra<select id="plan"><option value="app">Appli gratuite</option><option value="ess">Essential, 1,99 €</option><option value="smart">Smart, 4,99 €</option></select></label>
+<label>Tarif Electra<select id="hour"><option value="0">Creuse</option><option value="1">Standard</option><option value="2">Pointe</option></select></label>
+</div></details>
+</form>
+<div id="sum" aria-live="polite"></div>
+<ol id="list"></ol>
+<footer>
+<p>Chez Tesla, le prix est celui de la station à l'heure d'arrivée. Ailleurs, c'est le prix habituel du réseau : vérifie-le à la borne. Le site ne sait pas si une borne est libre ou en panne.</p>
+<p>L'autonomie dépend du froid, de la vitesse et du relief. Garde une marge.</p>
+<p>Les adresses tapées sont envoyées à Photon (komoot), les coordonnées du trajet à OSRM (FOSSGIS), et la zone affichée à OpenFreeMap. La police vient de Google Fonts et la carte de jsDelivr. Le site n'utilise ni compte ni mesure d'audience, et tes réglages restent dans ce navigateur.</p>
+<p>Bornes, adresses et routes : <a href="https://www.openstreetmap.org/copyright">© contributeurs OpenStreetMap</a> (<a href="https://www.openstreetmap.org/fixthemap">signaler une erreur</a>). Itinéraire : <a href="https://routing.openstreetmap.de/about.html">OSRM, FOSSGIS</a>. Prix médians : <a href="https://kargit.be/nl/snelladers/prijsbarometer.csv">baromètre Kargit des prix de la recharge rapide (kargit.be)</a>, <a href="https://creativecommons.org/licenses/by/4.0/deed.fr">CC BY 4.0</a>. Site indépendant, sans lien avec les marques citées.</p>
+</footer>
+</main>
+<div class="mapbox"><div id="map"></div><p class="nomap" id="nomap" hidden></p></div>
+<script src="https://cdn.jsdelivr.net/npm/maplibre-gl@5.24.1/dist/maplibre-gl.js" integrity="sha384-nXMl9YiLoSG5KBPTFgvxVuIqQQcqIvo0bFrvoEaGJC6r7IibIzF1S36Zbf/sKBtL" crossorigin="anonymous"></script>
+<script src="commun.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

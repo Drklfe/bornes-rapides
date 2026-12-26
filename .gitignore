@@ -1,0 +1,5 @@
+ancien/
+.claude/
+.DS_Store
+*.tmp
+tesla.json

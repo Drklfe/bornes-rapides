@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tarifs et abonnements, bornes rapides pas chères</title>
+<meta name="description" content="Prix de la recharge rapide par réseau en Belgique et rentabilité des abonnements Electra.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header><h1>Tarifs et abonnements</h1><p><span id="maj"></span> <a href="./">Retour au trajet</a></p></header>
+<main class="page">
+<section><h2>Quel abonnement Electra ?</h2><p id="verdict"></p>
+<div class="car">
+<label>Voiture (batterie)<select id="bat"><option value="80.7">i4 eDrive40, xDrive40, M50</option><option value="66">i4 eDrive35</option></select></label>
+<label>Batterie à l'arrivée (%)<input id="from" type="number" min="0" max="95"></label>
+<label>Charger jusqu'à (%)<input id="to" type="number" min="5" max="100"></label>
+<label>Charges rapides par mois<input id="n" type="number" min="0" max="60"></label>
+<label>Tarif Electra<select id="hour"><option value="0">Creuse</option><option value="1">Standard</option><option value="2">Pointe</option></select></label>
+</div><div id="bars"></div></section>
+<section><h2>Prix par réseau</h2>
+<p>Prix au kWh, TVA comprise. Si la borne ou l'appli affiche autre chose, corrige le prix ici : le classement suit, et ta correction reste dans ce navigateur.</p>
+<div class="two" id="nets"></div><button class="btn" id="reset" type="button">Rétablir les prix d'origine</button></section>
+<section><h2>Sources</h2>
+<p>Prix médians : <a href="https://kargit.be/nl/snelladers/prijsbarometer.csv">baromètre Kargit des prix de la recharge rapide (kargit.be)</a>, licence <a href="https://creativecommons.org/licenses/by/4.0/deed.fr">CC BY 4.0</a>, arrondis au centime.</p>
+<p>Prix officiels : <a href="https://www.tesla.com/findus/list/superchargers/Belgium">Tesla</a>, <a href="https://www.go-electra.com/fr/price/">Electra</a>, <a href="https://fastnedcharging.com/en/ev-charging-price">Fastned</a>, <a href="https://www.ionity.eu/fr/abonnements">Ionity</a>. Autres relevés, septembre 2026 : <a href="https://carte-electrique.be/guides/tarifs-recharge-voiture-electrique-belgique.html">carte-electrique.be</a>.</p>
+<p>Aldi, Hyperfast et Smappee n'ont pas de prix fiable. Leurs bornes sont classées en dernier.</p></section>
+</main>
+<script src="commun.js"></script>
+<script src="tarifs.js"></script>
+</body>
+</html>
